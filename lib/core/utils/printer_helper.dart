@@ -23,7 +23,8 @@ class PrinterHelper {
   PrinterHelper._internal();
 
   bool _isConnected = false;
-  bool get isConnected => _isConnected;
+  String? _connectedMac;
+  bool isConnectedTo(String mac) => _isConnected && _connectedMac == mac;
 
   Future<bool> checkPermission() async {
     // Request Bluetooth and Location permissions
@@ -61,12 +62,21 @@ class PrinterHelper {
 
   Future<bool> connect(String macAddress) async {
     try {
+      if (isConnectedTo(macAddress) &&
+          await PrintBluetoothThermal.connectionStatus) {
+        return true;
+      }
+      if (_isConnected && _connectedMac != macAddress && !await disconnect()) {
+        return false;
+      }
       final bool result =
           await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
       _isConnected = result;
+      _connectedMac = result ? macAddress : null;
       return result;
     } catch (e) {
       _isConnected = false;
+      _connectedMac = null;
       return false;
     }
   }
@@ -74,8 +84,10 @@ class PrinterHelper {
   Future<bool> disconnect() async {
     try {
       final bool result = await PrintBluetoothThermal.disconnect;
-      _isConnected =
-          !result; // If disconnected successfully, isConnected is false
+      if (result) {
+        _isConnected = false;
+        _connectedMac = null;
+      }
       return result;
     } catch (e) {
       return false;

@@ -60,3 +60,25 @@ node scripts/seed_users.mjs
 ```
 
 This creates `putri@gmail.com` as **admin** and `rapi@gmail.com` as **staff**. The service-role key is for this trusted local command only—never add it to Flutter build defines, app source, or Git.
+
+## Store tenancy cutover
+
+Use a disposable Supabase project or local stack to verify signup before changing the live database. The new Flutter build expects the store-tenancy migration. Older builds depend on global data access, which the migration closes.
+
+1. Back up the target database and review its receipt bucket. Deploy the updated legacy username function and test legacy credentials in staging. Run the migrations on staging and check the Anugrah Foto store, existing team, inventory, sales, and stock numbers.
+2. Confirm which existing manager owns Anugrah Foto and promote that membership in the SQL editor. Review the selected row before updating it.
+   ```sql
+   select m.user_id, p.display_name, m.role
+   from public.store_memberships m join public.profiles p on p.id = m.user_id
+   where m.store_id = '00000000-0000-4000-8000-000000000001';
+   -- Replace the example value below with the confirmed account ID.
+   update public.store_memberships
+   set role = 'owner'
+   where store_id = '00000000-0000-4000-8000-000000000001'
+     and user_id = '<confirmed-owner-uuid>'::uuid and role = 'manager';
+   ```
+3. Copy the confirmed shop name, address, and receipt footer from the existing device into Informasi Toko. Choose the printer again for that store on each device. The original on-device settings are preserved for the migration.
+4. Enable email confirmation and configure SMTP and rate limits for the production project. Allow `io.kodai.app://auth-callback` and the supported web origins in Supabase Auth redirect settings. Test verification and password recovery on both Android and web with staging email accounts.
+5. Exercise a signup, owner creation, an existing username login, invitation acceptance with the intended verified email, staff removal, checkout, and sharing a receipt. Registered store owners create an email-bound code in Tim Toko and share it with their staff. Codes are valid for seven days and can be redeemed once.
+6. During production cutover, schedule the migration and updated app release together. Existing receipt QR links keep working from the legacy bucket. The new checkout uses a separate private bucket and shares signed links valid for one hour.
+7. Open signup after the production smoke test and pilot with Anugrah Foto and one new store.

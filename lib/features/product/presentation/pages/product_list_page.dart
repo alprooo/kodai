@@ -10,7 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/thousands_separator_input_formatter.dart';
-import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../store/presentation/store_scope.dart';
 import '../../../billing/presentation/bloc/billing_bloc.dart';
 import '../../domain/entities/product.dart';
 import '../bloc/product_bloc.dart';
@@ -45,17 +45,6 @@ class _ProductListPageState extends State<ProductListPage> {
     _searchController.dispose();
     super.dispose();
   }
-
-  Authenticated? get _authState {
-    final state = context.read<AuthBloc>().state;
-    return state is Authenticated ? state : null;
-  }
-
-  bool get _canAddProducts => _authState?.user.canAddProducts ?? false;
-  bool get _canRestockProducts => _authState?.user.canRestockProducts ?? false;
-  bool get _canEditProducts => _authState?.user.canEditProducts ?? false;
-  bool get _canDeleteProducts => _authState?.user.canDeleteProducts ?? false;
-  bool get _canImportProducts => _authState?.user.canImportProducts ?? false;
 
   Future<void> _scan() async {
     final barcode = await context.push<String>('/scanner');
@@ -172,11 +161,12 @@ class _ProductListPageState extends State<ProductListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canAddProducts = _canAddProducts;
-    final canRestockProducts = _canRestockProducts;
-    final canEditProducts = _canEditProducts;
-    final canDeleteProducts = _canDeleteProducts;
-    final canImportProducts = _canImportProducts;
+    final user = ActiveStore.of(context).user;
+    final canAddProducts = user.canAddProducts;
+    final canRestockProducts = user.canRestockProducts;
+    final canEditProducts = user.canEditProducts;
+    final canDeleteProducts = user.canDeleteProducts;
+    final canImportProducts = user.canImportProducts;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,

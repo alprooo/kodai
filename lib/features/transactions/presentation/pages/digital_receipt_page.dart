@@ -47,8 +47,8 @@ class _DigitalReceiptPageState extends State<DigitalReceiptPage> {
       }
 
       final imageBytes = await ReceiptImageGenerator.generate(transaction);
-      final path = '${currentUser.id}/${transaction.id}.png';
-      await client.storage.from('receipts').uploadBinary(
+      final path = '${transaction.storeId}/${transaction.id}.png';
+      await client.storage.from('store-receipts').uploadBinary(
             path,
             imageBytes,
             fileOptions: const FileOptions(
@@ -56,7 +56,9 @@ class _DigitalReceiptPageState extends State<DigitalReceiptPage> {
               upsert: true,
             ),
           );
-      final url = client.storage.from('receipts').getPublicUrl(path);
+      final url = await client.storage
+          .from('store-receipts')
+          .createSignedUrl(path, 3600);
       if (!mounted) return;
       setState(() {
         _receiptUrl = url;
@@ -104,7 +106,7 @@ class _DigitalReceiptPageState extends State<DigitalReceiptPage> {
                       Text(
                           transaction.shopName?.isNotEmpty == true
                               ? transaction.shopName!
-                              : 'ANUGRAH FOTO',
+                              : 'Kodai',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                               fontSize: 18, fontWeight: FontWeight.bold)),

@@ -16,12 +16,10 @@ class LoadTransactions extends TransactionEvent {
 class CompleteCheckout extends TransactionEvent {
   final String clientTransactionId;
   final List<CartItem> items;
-  final String? shopName;
   const CompleteCheckout({
     required this.clientTransactionId,
     required this.items,
-    this.shopName,
   });
   @override
-  List<Object?> get props => [clientTransactionId, items, shopName];
+  List<Object?> get props => [clientTransactionId, items];
 }

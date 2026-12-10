@@ -9,6 +9,7 @@ import '../bloc/printer_bloc.dart';
 import '../bloc/printer_event.dart';
 import '../bloc/printer_state.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../store/presentation/store_scope.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -27,6 +28,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final store = ActiveStore.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pengaturan',
@@ -50,8 +52,8 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
               child: BlocBuilder<ShopBloc, ShopState>(
                 builder: (context, state) {
-                  String shopName = 'ANUGRAH FOTO';
-                  String initials = 'EG';
+                  String shopName = store.membership.name;
+                  String initials = shopName.characters.first.toUpperCase();
                   if (state is ShopLoaded && state.shop.name.isNotEmpty) {
                     shopName = state.shop.name;
                     final parts = shopName.split(' ');
@@ -108,13 +110,22 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: 'Kelola stok dan barcode',
                   onTap: () => context.push('/products'),
                 ),
-                _buildDivider(),
-                _buildListItem(
-                  icon: Icons.storefront,
-                  title: 'Informasi Toko',
-                  subtitle: 'Ubah informasi dan alamat toko',
-                  onTap: () => context.push('/shop'),
-                ),
+                if (store.membership.canManage) ...[
+                  _buildDivider(),
+                  _buildListItem(
+                    icon: Icons.storefront,
+                    title: 'Informasi Toko',
+                    subtitle: 'Ubah informasi dan alamat toko',
+                    onTap: () => context.push('/shop'),
+                  ),
+                  _buildDivider(),
+                  _buildListItem(
+                    icon: Icons.groups_outlined,
+                    title: 'Tim Toko',
+                    subtitle: 'Undang atau kelola staf',
+                    onTap: () => context.push('/team'),
+                  ),
+                ],
               ],
             ),
 
@@ -218,18 +229,19 @@ class _SettingsPageState extends State<SettingsPage> {
             _buildSectionHeader('Sesi'),
             _buildListGroup(
               children: [
-                BlocBuilder<AuthBloc, AuthState>(
-                  builder: (context, state) {
-                    final user = state is Authenticated ? state.user : null;
-                    return _buildListItem(
-                      icon: Icons.person_outline,
-                      title: user?.displayName ?? 'Pengguna masuk',
-                      subtitle: user == null
-                          ? ''
-                          : '${user.role.name.toUpperCase()} • ${user.email}',
-                      trailingIcon: null,
-                    );
-                  },
+                _buildListItem(
+                  icon: Icons.person_outline,
+                  title: store.user.displayName,
+                  subtitle:
+                      '${store.membership.role.name} • ${store.user.email}',
+                  trailingIcon: null,
+                ),
+                _buildDivider(),
+                _buildListItem(
+                  icon: Icons.swap_horiz,
+                  title: 'Ganti toko',
+                  subtitle: 'Pilih, buat, atau gabung ke toko lain',
+                  onTap: store.changeStore,
                 ),
                 _buildDivider(),
                 _buildListItem(

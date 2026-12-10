@@ -21,3 +21,26 @@ class AuthSignInRequested extends AuthEvent {
 class AuthSignOutRequested extends AuthEvent {
   const AuthSignOutRequested();
 }
+
+class AuthSignUpRequested extends AuthEvent {
+  final String email;
+  final String password;
+  final String name;
+  const AuthSignUpRequested(
+      {required this.email, required this.password, required this.name});
+}
+
+class AuthResetRequested extends AuthEvent {
+  final String email;
+  const AuthResetRequested(this.email);
+}
+
+class AuthPasswordChangeRequested extends AuthEvent {
+  final String password;
+  const AuthPasswordChangeRequested(this.password);
+}
+
+class _SessionChanged extends AuthEvent {
+  final SessionChange change;
+  const _SessionChanged(this.change);
+}

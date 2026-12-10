@@ -8,7 +8,6 @@ abstract class TransactionRepository {
   Future<Either<Failure, SaleTransaction>> completeCheckout({
     required String clientTransactionId,
     required List<CartItem> items,
-    String? shopName,
   });
 
   Future<Either<Failure, List<SaleTransaction>>> getTransactions({

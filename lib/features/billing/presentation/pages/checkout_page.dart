@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../store/presentation/store_scope.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../transactions/domain/entities/sale_transaction.dart';
@@ -55,11 +57,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   context.read<ProductBloc>().add(LoadProducts());
                   context
                       .read<TransactionBloc>()
-                      .add(LoadTransactions(DateTime.now()));
+                      .add(LoadTransactions(ActiveStore.of(context).today()));
 
                   final transaction = transactionState.lastCompleted;
-                  if (transaction == null) {
-                    _finishCheckout(context, null);
+                  if (transaction == null || kIsWeb) {
+                    _finishCheckout(context, transaction);
                     return;
                   }
 
@@ -188,11 +190,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void _completeCheckout(BillingState billingState) {
     if (_checkoutRequested || _receiptAwaitingPrint != null) return;
     setState(() => _checkoutRequested = true);
-    final shopState = context.read<ShopBloc>().state;
     context.read<TransactionBloc>().add(CompleteCheckout(
           clientTransactionId: _clientTransactionId,
           items: billingState.cartItems,
-          shopName: shopState is ShopLoaded ? shopState.shop.name : null,
         ));
   }
 
@@ -201,7 +201,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final shopState = context.read<ShopBloc>().state;
     final shop = shopState is ShopLoaded ? shopState.shop : null;
     context.read<BillingBloc>().add(PrintReceiptEvent(
-          shopName: shop?.name ?? transaction.shopName ?? 'ANUGRAH FOTO',
+          shopName: transaction.shopName ??
+              shop?.name ??
+              ActiveStore.of(context).membership.name,
           address1: shop?.addressLine1 ?? '',
           address2: shop?.addressLine2 ?? '',
           phone: shop?.phoneNumber ?? '',

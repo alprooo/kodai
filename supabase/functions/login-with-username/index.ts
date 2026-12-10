@@ -29,7 +29,7 @@ Deno.serve(async (request) => {
     const { data: profile } = await admin
       .from('profiles')
       .select('login_email')
-      .ilike('username', normalizedUsername)
+      .eq('username', normalizedUsername)
       .maybeSingle();
 
     // Keep failures deliberately generic so usernames cannot be enumerated.

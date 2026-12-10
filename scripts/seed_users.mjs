@@ -16,13 +16,13 @@ const users = [
     email: 'putri@gmail.com',
     password: process.env.PUTRI_PASSWORD,
     displayName: 'Putri',
-    role: 'admin',
+    role: 'owner',
   },
   {
     email: 'rapi@gmail.com',
     password: process.env.RAPI_PASSWORD,
     displayName: 'Rapi',
-    role: 'staff',
+    role: 'cashier',
   },
 ];
 
@@ -67,7 +67,20 @@ for (const user of users) {
   await request(`/rest/v1/profiles?id=eq.${authUser.id}`, {
     method: 'PATCH',
     headers: {Prefer: 'return=minimal'},
-    body: JSON.stringify({display_name: user.displayName, role: user.role}),
+    body: JSON.stringify({
+      display_name: user.displayName,
+      username: user.displayName.toLowerCase(),
+      login_email: user.email,
+    }),
+  });
+  await request('/rest/v1/store_memberships?on_conflict=store_id,user_id', {
+    method: 'POST',
+    headers: {Prefer: 'resolution=merge-duplicates,return=minimal'},
+    body: JSON.stringify({
+      store_id: '00000000-0000-4000-8000-000000000001',
+      user_id: authUser.id,
+      role: user.role,
+    }),
   });
   console.log(`Seeded ${user.email} as ${user.role}.`);
 }

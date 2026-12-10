@@ -23,9 +23,10 @@ class Authenticated extends AuthState {
 
 class AuthUnauthenticated extends AuthState {
   final String? message;
-  const AuthUnauthenticated({this.message});
+  final bool isNotice;
+  const AuthUnauthenticated({this.message, this.isNotice = false});
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, isNotice];
 }
 
 class AuthFailure extends AuthState {
@@ -33,4 +34,12 @@ class AuthFailure extends AuthState {
   const AuthFailure(this.message);
   @override
   List<Object> get props => [message];
+}
+
+class AuthPasswordRecovery extends AuthState {
+  final String? message;
+  final bool isWorking;
+  const AuthPasswordRecovery({this.message, this.isWorking = false});
+  @override
+  List<Object?> get props => [message, isWorking];
 }

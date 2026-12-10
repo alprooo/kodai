@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../../store/presentation/store_scope.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/sale_transaction.dart';
@@ -16,7 +17,7 @@ class TransactionsPage extends StatelessWidget {
       context: context,
       initialDate: selectedDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+      lastDate: ActiveStore.of(context).today(),
     );
     if (date != null && context.mounted) {
       context.read<TransactionBloc>().add(LoadTransactions(date));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../store/presentation/store_scope.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../billing/presentation/pages/home_page.dart';
@@ -24,7 +25,9 @@ class _PosShellState extends State<PosShell> {
   void initState() {
     super.initState();
     context.read<ProductBloc>().add(LoadProducts());
-    context.read<TransactionBloc>().add(LoadTransactions(DateTime.now()));
+    context
+        .read<TransactionBloc>()
+        .add(LoadTransactions(ActiveStore.of(context).today()));
   }
 
   @override

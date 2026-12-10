@@ -1,44 +1,53 @@
 import 'package:fpdart/fpdart.dart';
-import '../../../../core/data/hive_database.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/shop.dart';
 import '../../domain/repositories/shop_repository.dart';
-import '../models/shop_model.dart';
 
 class ShopRepositoryImpl implements ShopRepository {
-  static const String shopKey = 'shop_details';
+  final SupabaseClient _client;
+  final String _storeId;
+
+  const ShopRepositoryImpl(this._client, this._storeId);
 
   @override
   Future<Either<Failure, Shop>> getShop() async {
     try {
-      final box = HiveDatabase.shopBox;
-      final shop = box.get(shopKey);
-      if (shop != null) {
-        return Right(shop);
-      } else {
-        // Return default shop if not found
-        return const Right(Shop(
-            name: 'ANUGRAH FOTO',
-            addressLine1: 'Ukui 1, Kab. Pelalawan, Riau',
-            addressLine2: '',
-            phoneNumber: '',
-            upiId: 'programmer.2nd@gmail.com',
-            footerText: 'Thank you, Visit again!!!'));
-      }
-    } catch (e) {
-      return Left(CacheFailure(e.toString()));
+      final row =
+          await _client.from('stores').select().eq('id', _storeId).single();
+      return Right(Shop(
+        name: row['name'] as String,
+        addressLine1: row['address_line_1'] as String,
+        addressLine2: row['address_line_2'] as String,
+        phoneNumber: row['phone_number'] as String,
+        upiId: row['upi_id'] as String,
+        footerText: row['footer_text'] as String,
+      ));
+    } catch (error) {
+      return Left(RemoteFailure(error.toString()));
     }
   }
 
   @override
   Future<Either<Failure, void>> updateShop(Shop shop) async {
     try {
-      final box = HiveDatabase.shopBox;
-      final model = ShopModel.fromEntity(shop);
-      await box.put(shopKey, model);
+      await _client
+          .from('stores')
+          .update({
+            'name': shop.name.trim(),
+            'address_line_1': shop.addressLine1,
+            'address_line_2': shop.addressLine2,
+            'phone_number': shop.phoneNumber,
+            'upi_id': shop.upiId,
+            'footer_text': shop.footerText,
+          })
+          .eq('id', _storeId)
+          .select('id')
+          .single();
       return const Right(null);
-    } catch (e) {
-      return Left(CacheFailure(e.toString()));
+    } catch (error) {
+      return Left(RemoteFailure(error.toString()));
     }
   }
 }

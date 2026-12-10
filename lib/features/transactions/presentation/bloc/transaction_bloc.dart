@@ -11,7 +11,8 @@ part 'transaction_state.dart';
 class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   final TransactionRepository _repository;
 
-  TransactionBloc(this._repository) : super(TransactionState()) {
+  TransactionBloc(this._repository, {required DateTime today})
+      : super(TransactionState(selectedDate: today)) {
     on<LoadTransactions>(_onLoad);
     on<CompleteCheckout>(_onCompleteCheckout);
   }
@@ -22,7 +23,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
         status: TransactionStatus.loading, selectedDate: event.date));
     final date = event.date;
     final from = DateTime(date.year, date.month, date.day);
-    final to = from.add(const Duration(days: 1));
+    final to = DateTime(date.year, date.month, date.day + 1);
     final result = await _repository.getTransactions(from: from, to: to);
     result.fold(
       (failure) => emit(state.copyWith(
@@ -41,7 +42,6 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     final result = await _repository.completeCheckout(
       clientTransactionId: event.clientTransactionId,
       items: event.items,
-      shopName: event.shopName,
     );
     result.fold(
       (failure) => emit(state.copyWith(

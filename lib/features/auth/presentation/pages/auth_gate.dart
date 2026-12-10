@@ -1,42 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter/foundation.dart';
 
-import '../../../admin/presentation/pages/web_admin_dashboard_page.dart';
-import '../../../billing/presentation/bloc/billing_bloc.dart';
-import '../../domain/entities/app_user.dart';
+import '../../../../core/widgets/gate_navigator.dart';
+import '../../../store/presentation/store_gate.dart';
 import '../bloc/auth_bloc.dart';
 import 'login_page.dart';
-import '../../../shell/presentation/pages/pos_shell.dart';
 
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
+  final Widget child;
+  final VoidCallback resetNavigation;
+
+  const AuthGate(
+      {super.key, required this.child, required this.resetNavigation});
 
   @override
-  Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (previous, current) =>
-          previous is Authenticated && current is AuthUnauthenticated,
-      listener: (context, state) =>
-          context.read<BillingBloc>().add(ClearCartEvent()),
-      child: BlocBuilder<AuthBloc, AuthState>(
+  Widget build(BuildContext context) => BlocConsumer<AuthBloc, AuthState>(
+        listenWhen: (before, after) =>
+            before is Authenticated && after is! Authenticated,
+        listener: (_, __) => resetNavigation(),
         builder: (context, state) {
           if (state is Authenticated) {
-            if (kIsWeb && state.user.role == AppRole.admin) {
-              return WebAdminDashboardPage(user: state.user);
-            }
-            return PosShell(user: state.user);
+            return StoreGate(
+              key: ValueKey(state.user.id),
+              user: state.user,
+              resetNavigation: resetNavigation,
+              child: child,
+            );
           }
           if (state is AuthLoading || state is AuthInitial) {
             return const Scaffold(
                 body: Center(child: CircularProgressIndicator()));
           }
           if (state is AuthFailure) {
-            return Scaffold(body: Center(child: Text(state.message)));
+            return Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(state.message, textAlign: TextAlign.center),
+                    TextButton(
+                      onPressed: () =>
+                          context.read<AuthBloc>().add(const AuthStarted()),
+                      child: const Text('Coba lagi'),
+                    ),
+                    TextButton(
+                      onPressed: () => context
+                          .read<AuthBloc>()
+                          .add(const AuthSignOutRequested()),
+                      child: const Text('Keluar'),
+                    ),
+                  ]),
+                ),
+              ),
+            );
           }
-          return const LoginPage();
+          return GateNavigator(
+              child: LoginPage(key: ValueKey(state is AuthPasswordRecovery)));
         },
-      ),
-    );
-  }
+      );
 }

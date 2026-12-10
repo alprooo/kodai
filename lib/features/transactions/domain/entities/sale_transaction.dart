@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 class SaleTransaction extends Equatable {
   final String id;
+  final String storeId;
   final String staffId;
   final String staffName;
   final DateTime completedAt;
@@ -11,6 +12,7 @@ class SaleTransaction extends Equatable {
 
   const SaleTransaction({
     required this.id,
+    required this.storeId,
     required this.staffId,
     required this.staffName,
     required this.completedAt,
@@ -23,7 +25,7 @@ class SaleTransaction extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, staffId, staffName, completedAt, total, shopName, items];
+      [id, storeId, staffId, staffName, completedAt, total, shopName, items];
 }
 
 class SaleTransactionItem extends Equatable {

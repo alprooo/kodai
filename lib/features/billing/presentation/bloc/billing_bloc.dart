@@ -4,7 +4,6 @@ import '../../domain/entities/cart_item.dart';
 import 'package:kodai/features/product/domain/entities/product.dart';
 import 'package:kodai/features/product/domain/usecases/product_usecases.dart';
 import '../../../../core/utils/printer_helper.dart';
-import '../../../../core/data/hive_database.dart';
 
 part 'billing_event.dart';
 part 'billing_state.dart';
@@ -12,7 +11,10 @@ part 'billing_state.dart';
 class BillingBloc extends Bloc<BillingEvent, BillingState> {
   final GetProductByBarcodeUseCase getProductByBarcodeUseCase;
 
-  BillingBloc({required this.getProductByBarcodeUseCase})
+  final String? Function() savedPrinterMac;
+
+  BillingBloc(
+      {required this.getProductByBarcodeUseCase, required this.savedPrinterMac})
       : super(const BillingState()) {
     on<ScanBarcodeEvent>(_onScanBarcode);
     on<AddProductToCartEvent>(_onAddProductToCart);
@@ -103,39 +105,23 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     emit(state.copyWith(
         isPrinting: true, printSuccess: false, clearError: true));
 
-    if (!printerHelper.isConnected) {
-      final permissionGranted = await printerHelper.checkPermission();
-      if (!permissionGranted) {
-        emit(state.copyWith(
-            isPrinting: false,
-            error: 'Izin Bluetooth diperlukan untuk mencetak struk.',
-            clearError: false));
-        emit(state.copyWith(clearError: true));
-        return;
-      }
-
-      final savedMac = HiveDatabase.settingsBox.get('printer_mac');
-      if (savedMac != null) {
-        final connected = await printerHelper.connect(savedMac);
-        if (!connected) {
-          emit(state.copyWith(
-              isPrinting: false,
-              error: 'Gagal terhubung otomatis ke printer!',
-              clearError: false));
-          emit(state.copyWith(clearError: true));
-          return;
-        }
-      } else {
-        emit(state.copyWith(
-            isPrinting: false,
-            error: 'Printer belum terhubung dan belum ada printer tersimpan!',
-            clearError: false));
-        emit(state.copyWith(clearError: true));
-        return;
-      }
-    }
-
     try {
+      final mac = savedPrinterMac();
+      String? printerError;
+      if (mac == null) {
+        printerError = 'Printer belum dipilih untuk toko ini.';
+      } else if (!printerHelper.isConnectedTo(mac) &&
+          !await printerHelper.checkPermission()) {
+        printerError = 'Izin Bluetooth diperlukan untuk mencetak struk.';
+      } else if (!await printerHelper.connect(mac)) {
+        printerError = 'Gagal menghubungkan printer toko.';
+      }
+      if (printerError != null) {
+        emit(state.copyWith(isPrinting: false, error: printerError));
+        emit(state.copyWith(clearError: true));
+        return;
+      }
+
       final items = event.items
           .map((item) => {
                 'name': item.name,

@@ -5,6 +5,12 @@ import '../../domain/repositories/printer_repository.dart';
 
 class PrinterRepositoryImpl implements PrinterRepository {
   final PrinterHelper _printerHelper = PrinterHelper();
+  final String storeId;
+
+  PrinterRepositoryImpl({required this.storeId});
+
+  String get _macKey => 'printer_mac:$storeId';
+  String get _nameKey => 'printer_name:$storeId';
 
   @override
   Future<List<BluetoothInfo>> scanDevices() async {
@@ -26,28 +32,32 @@ class PrinterRepositoryImpl implements PrinterRepository {
 
   @override
   String? getSavedPrinterMac() {
-    return HiveDatabase.settingsBox.get('printer_mac');
+    return HiveDatabase.settingsBox.get(_macKey);
   }
 
   @override
   String? getSavedPrinterName() {
-    return HiveDatabase.settingsBox.get('printer_name');
+    return HiveDatabase.settingsBox.get(_nameKey);
   }
 
   @override
   Future<void> savePrinterData(String mac, String name) async {
-    await HiveDatabase.settingsBox.put('printer_mac', mac);
-    await HiveDatabase.settingsBox.put('printer_name', name);
+    await HiveDatabase.settingsBox.put(_macKey, mac);
+    await HiveDatabase.settingsBox.put(_nameKey, name);
   }
 
   @override
   Future<void> clearPrinterData() async {
-    await HiveDatabase.settingsBox.delete('printer_mac');
-    await HiveDatabase.settingsBox.delete('printer_name');
+    await HiveDatabase.settingsBox.delete(_macKey);
+    await HiveDatabase.settingsBox.delete(_nameKey);
   }
 
   @override
   Future<void> testPrint(String shopName) async {
+    final mac = getSavedPrinterMac();
+    if (mac == null || !await _printerHelper.connect(mac)) {
+      throw StateError('Printer toko belum terhubung.');
+    }
     await _printerHelper
         .printText("Cetak Uji\n\n$shopName\n\n----------------\n\n");
   }

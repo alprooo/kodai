@@ -120,7 +120,13 @@ class PrinterBloc extends Bloc<PrinterEvent, PrinterState> {
   Future<void> _onTestPrint(
       TestPrintEvent event, Emitter<PrinterState> emit) async {
     emit(state.copyWith(status: PrinterStatus.testPrinting));
-    await repository.testPrint(event.shopName);
-    emit(state.copyWith(status: PrinterStatus.scanSuccess));
+    try {
+      await repository.testPrint(event.shopName);
+      emit(state.copyWith(status: PrinterStatus.scanSuccess));
+    } catch (error) {
+      emit(state.copyWith(
+          status: PrinterStatus.connectionFailure,
+          errorMessage: error.toString()));
+    }
   }
 }

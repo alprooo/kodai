@@ -9,6 +9,7 @@ import 'package:vibration/vibration.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/thousands_separator_input_formatter.dart';
+import '../../../store/presentation/store_scope.dart';
 import '../../../shop/presentation/bloc/shop_bloc.dart';
 import '../../../product/domain/entities/product.dart';
 import '../../../product/presentation/bloc/product_bloc.dart';
@@ -221,7 +222,7 @@ class _HomePageState extends State<HomePage> {
       BlocBuilder<ShopBloc, ShopState>(builder: (context, state) {
         final name = state is ShopLoaded && state.shop.name.trim().isNotEmpty
             ? state.shop.name.trim()
-            : 'Kodai';
+            : ActiveStore.of(context).membership.name;
         final initial = name.characters.first.toUpperCase();
         return Row(children: [
           CircleAvatar(

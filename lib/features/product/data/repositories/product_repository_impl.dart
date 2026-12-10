@@ -7,7 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ProductRepositoryImpl implements ProductRepository {
   final SupabaseClient _client;
 
-  ProductRepositoryImpl(this._client);
+  final String _storeId;
+
+  ProductRepositoryImpl(this._client, this._storeId);
 
   Product _toProduct(Map<String, dynamic> row) => Product(
         id: row['id'] as String,
@@ -20,7 +22,11 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<Either<Failure, List<Product>>> getProducts() async {
     try {
-      final rows = await _client.from('products').select().order('name');
+      final rows = await _client
+          .from('products')
+          .select()
+          .eq('store_id', _storeId)
+          .order('name');
       return Right((rows as List)
           .map((row) => _toProduct(row as Map<String, dynamic>))
           .toList());
@@ -35,6 +41,7 @@ class ProductRepositoryImpl implements ProductRepository {
       final row = await _client
           .from('products')
           .select()
+          .eq('store_id', _storeId)
           .eq('barcode', barcode.trim())
           .single();
       return Right(_toProduct(row));
@@ -48,6 +55,7 @@ class ProductRepositoryImpl implements ProductRepository {
     try {
       await _client.from('products').insert({
         'id': product.id,
+        'store_id': _storeId,
         'name': product.name.trim(),
         'barcode': product.barcode.trim(),
         'price': product.price,
@@ -62,10 +70,16 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<Either<Failure, void>> updateProduct(Product product) async {
     try {
-      await _client.from('products').update({
-        'name': product.name.trim(),
-        'price': product.price,
-      }).eq('id', product.id);
+      await _client
+          .from('products')
+          .update({
+            'name': product.name.trim(),
+            'price': product.price,
+          })
+          .eq('store_id', _storeId)
+          .eq('id', product.id)
+          .select('id')
+          .single();
       return const Right(null);
     } catch (e) {
       return Left(RemoteFailure(e.toString()));
@@ -81,7 +95,8 @@ class ProductRepositoryImpl implements ProductRepository {
       return const Left(RemoteFailure('Jumlah harus lebih dari nol.'));
     }
     try {
-      await _client.rpc('restock_product_v2', params: {
+      await _client.rpc('store_restock', params: {
+        'p_store_id': _storeId,
         'p_product_id': id,
         'p_quantity': quantity,
       });
@@ -94,7 +109,13 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<Either<Failure, void>> deleteProduct(String id) async {
     try {
-      await _client.from('products').delete().eq('id', id);
+      await _client
+          .from('products')
+          .delete()
+          .eq('store_id', _storeId)
+          .eq('id', id)
+          .select('id')
+          .single();
       return const Right(null);
     } catch (e) {
       return Left(RemoteFailure(e.toString()));
@@ -104,7 +125,8 @@ class ProductRepositoryImpl implements ProductRepository {
   @override
   Future<Either<Failure, void>> importProducts(List<Product> products) async {
     try {
-      await _client.rpc('import_products', params: {
+      await _client.rpc('store_import_products', params: {
+        'p_store_id': _storeId,
         'p_products': products
             .map((product) => {
                   'barcode': product.barcode.trim(),

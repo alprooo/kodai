@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../bloc/auth_bloc.dart';
 
+enum _Mode { signIn, signUp, reset }
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -12,33 +14,56 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _identity = TextEditingController();
+  final _name = TextEditingController();
+  final _password = TextEditingController();
+  _Mode _mode = _Mode.signIn;
   bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
+    _identity.dispose();
+    _name.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  void _signIn() {
+  void _submit(bool recovery) {
     if (!_formKey.currentState!.validate()) return;
-    context.read<AuthBloc>().add(AuthSignInRequested(
-          username: _usernameController.text,
-          password: _passwordController.text,
-        ));
+    final email = _identity.text.trim();
+    final password = _password.text;
+    final event = recovery
+        ? AuthPasswordChangeRequested(password)
+        : switch (_mode) {
+            _Mode.signIn =>
+              AuthSignInRequested(username: email, password: password),
+            _Mode.signUp => AuthSignUpRequested(
+                email: email, password: password, name: _name.text.trim()),
+            _Mode.reset => AuthResetRequested(email),
+          };
+    context.read<AuthBloc>().add(event);
   }
 
   @override
   Widget build(BuildContext context) {
-    final loading =
-        context.select<AuthBloc, bool>((bloc) => bloc.state is AuthLoading);
-    final error = context.select<AuthBloc, String?>((bloc) {
-      final state = bloc.state;
-      return state is AuthUnauthenticated ? state.message : null;
-    });
+    final state = context.watch<AuthBloc>().state;
+    final recovery = state is AuthPasswordRecovery;
+    final mode = _mode;
+    final emailOnly = mode != _Mode.signIn;
+    final title = recovery
+        ? 'Kata sandi baru'
+        : switch (mode) {
+            _Mode.signIn => 'Masuk',
+            _Mode.signUp => 'Daftar',
+            _Mode.reset => 'Kirim tautan pemulihan',
+          };
+    final message = switch (state) {
+      AuthUnauthenticated(:final message) => message,
+      AuthPasswordRecovery(:final message) => message,
+      _ => null,
+    };
+    final busy = state is AuthPasswordRecovery && state.isWorking;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -51,66 +76,103 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Image.asset(
-                      'logo-new.png',
-                      height: 88,
-                    ),
+                    Image.asset('logo-new.png', height: 88),
                     const SizedBox(height: 20),
                     const Text('Kodai',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 28, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    const Text('Masuk untuk melanjutkan',
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _usernameController,
-                      autocorrect: false,
-                      decoration:
-                          const InputDecoration(labelText: 'Nama pengguna'),
-                      validator: (value) =>
-                          value != null && value.trim().isNotEmpty
-                              ? null
-                              : 'Masukkan nama pengguna',
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      decoration: InputDecoration(
-                        labelText: 'Kata sandi',
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off),
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
-                        ),
-                      ),
-                      validator: (value) => value != null && value.length >= 6
-                          ? null
-                          : 'Kata sandi minimal 6 karakter',
-                      onFieldSubmitted: (_) => _signIn(),
-                    ),
-                    if (error != null) ...[
-                      const SizedBox(height: 16),
-                      Text(error, style: const TextStyle(color: Colors.red)),
-                    ],
                     const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: loading ? null : _signIn,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : const Text('Masuk'),
+                    if (!recovery && mode == _Mode.signUp) ...[
+                      TextFormField(
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 100,
+                        decoration: const InputDecoration(labelText: 'Nama'),
+                        validator: (value) => value!.trim().isEmpty
+                            ? 'Masukkan nama Anda.'
+                            : null,
                       ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!recovery) ...[
+                      TextFormField(
+                        controller: _identity,
+                        autocorrect: false,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(
+                            labelText: emailOnly
+                                ? 'Email'
+                                : 'Email atau nama pengguna'),
+                        validator: (value) {
+                          final text = value!.trim();
+                          if (emailOnly &&
+                              !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                  .hasMatch(text)) {
+                            return 'Masukkan email yang valid.';
+                          }
+                          return text.isEmpty
+                              ? 'Masukkan email atau nama pengguna.'
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (recovery || mode != _Mode.reset)
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _obscurePassword,
+                        decoration: InputDecoration(
+                          labelText:
+                              recovery ? 'Kata sandi baru' : 'Kata sandi',
+                          suffixIcon: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'Tampilkan kata sandi'
+                                : 'Sembunyikan kata sandi',
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
+                            icon: Icon(_obscurePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                          ),
+                        ),
+                        validator: (value) {
+                          final minimum =
+                              recovery || mode == _Mode.signUp ? 8 : 6;
+                          return value!.length >= minimum
+                              ? null
+                              : 'Kata sandi minimal $minimum karakter.';
+                        },
+                        onFieldSubmitted: (_) {
+                          if (!busy) _submit(recovery);
+                        },
+                      ),
+                    if (message != null) ...[
+                      const SizedBox(height: 12),
+                      Text(message,
+                          style: TextStyle(
+                            color:
+                                state is AuthUnauthenticated && state.isNotice
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.error,
+                          )),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: busy ? null : () => _submit(recovery),
+                      child: Text(recovery ? 'Simpan kata sandi' : title),
                     ),
+                    if (!recovery && mode == _Mode.signIn) ...[
+                      TextButton(
+                          onPressed: () => setState(() => _mode = _Mode.signUp),
+                          child: const Text('Daftar akun baru')),
+                      TextButton(
+                          onPressed: () => setState(() => _mode = _Mode.reset),
+                          child: const Text('Lupa kata sandi?')),
+                    ] else if (!recovery)
+                      TextButton(
+                          onPressed: () => setState(() => _mode = _Mode.signIn),
+                          child: const Text('Kembali ke masuk')),
                   ],
                 ),
               ),

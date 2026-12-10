@@ -1,3 +1,4 @@
+import 'package:timezone/timezone.dart' as tz;
 import 'package:fpdart/fpdart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,7 +10,11 @@ import '../../domain/repositories/transaction_repository.dart';
 class SupabaseTransactionRepository implements TransactionRepository {
   final SupabaseClient _client;
 
-  SupabaseTransactionRepository(this._client);
+  final String _storeId;
+  final tz.Location _timeZone;
+
+  SupabaseTransactionRepository(this._client, this._storeId, String timeZone)
+      : _timeZone = tz.getLocation(timeZone);
 
   SaleTransactionItem _toItem(Map<String, dynamic> row) => SaleTransactionItem(
         productId: row['product_id'] as String?,
@@ -20,17 +25,16 @@ class SupabaseTransactionRepository implements TransactionRepository {
       );
 
   SaleTransaction _toTransaction(Map<String, dynamic> row) {
-    final profile = row['staff'] as Map<String, dynamic>?;
     final items = (row['transaction_items'] as List? ?? const [])
         .map((item) => _toItem(item as Map<String, dynamic>))
         .toList();
     return SaleTransaction(
       id: row['id'] as String,
+      storeId: row['store_id'] as String,
       staffId: row['staff_id'] as String,
-      staffName: (profile?['display_name'] as String?)?.isNotEmpty == true
-          ? profile!['display_name'] as String
-          : 'Staf',
-      completedAt: DateTime.parse(row['completed_at'] as String).toLocal(),
+      staffName: row['staff_name'] as String,
+      completedAt: tz.TZDateTime.from(
+          DateTime.parse(row['completed_at'] as String), _timeZone),
       total: (row['total'] as num).toDouble(),
       shopName: row['shop_name'] as String?,
       items: items,
@@ -41,10 +45,10 @@ class SupabaseTransactionRepository implements TransactionRepository {
   Future<Either<Failure, SaleTransaction>> completeCheckout({
     required String clientTransactionId,
     required List<CartItem> items,
-    String? shopName,
   }) async {
     try {
-      final row = await _client.rpc('complete_checkout', params: {
+      final row = await _client.rpc('store_checkout', params: {
+        'p_store_id': _storeId,
         'p_client_transaction_id': clientTransactionId,
         'p_items': items
             .map((item) => {
@@ -52,11 +56,11 @@ class SupabaseTransactionRepository implements TransactionRepository {
                   'quantity': item.quantity,
                 })
             .toList(),
-        'p_shop_name': shopName,
       }) as Map<String, dynamic>;
       final hydrated = await _client
           .from('transactions')
-          .select('*, staff:profiles(display_name), transaction_items(*)')
+          .select('*, transaction_items(*)')
+          .eq('store_id', _storeId)
           .eq('id', row['id'])
           .single();
       return Right(_toTransaction(hydrated));
@@ -71,17 +75,14 @@ class SupabaseTransactionRepository implements TransactionRepository {
     DateTime? to,
   }) async {
     try {
-      var query = _client
-          .from('transactions')
-          .select('*, staff:profiles(display_name), transaction_items(*)');
-      if (from != null) {
-        query = query.gte('completed_at', from.toUtc().toIso8601String());
-      }
-      if (to != null) {
-        query = query.lt('completed_at', to.toUtc().toIso8601String());
-      }
-      final rows = await query.order('completed_at', ascending: false);
-      return Right((rows as List)
+      String? asDate(DateTime? date) =>
+          date?.toIso8601String().split('T').first;
+      final rows = await _client.rpc<List<dynamic>>('store_sales', params: {
+        'p_store_id': _storeId,
+        'p_from': asDate(from),
+        'p_to': asDate(to),
+      });
+      return Right(rows
           .map((row) => _toTransaction(row as Map<String, dynamic>))
           .toList());
     } catch (error) {

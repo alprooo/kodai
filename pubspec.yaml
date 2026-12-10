@@ -7,6 +7,7 @@ environment:
   sdk: '>=3.1.0 <4.0.0'
 
 dependencies:
+  timezone: ^0.11.2
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -15,7 +16,6 @@ dependencies:
   
   # State Management & DI
   flutter_bloc: ^8.1.5
-  get_it: ^7.6.7
   equatable: ^2.0.5
   
   # Functional Programming

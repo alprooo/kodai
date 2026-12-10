@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../store/presentation/store_scope.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -23,7 +25,9 @@ class _WebAdminDashboardPageState extends State<WebAdminDashboardPage> {
   @override
   void initState() {
     super.initState();
-    context.read<TransactionBloc>().add(LoadTransactions(DateTime.now()));
+    context
+        .read<TransactionBloc>()
+        .add(LoadTransactions(ActiveStore.of(context).today()));
   }
 
   Future<void> _pickDate(BuildContext context, DateTime selectedDate) async {
@@ -31,7 +35,7 @@ class _WebAdminDashboardPageState extends State<WebAdminDashboardPage> {
       context: context,
       initialDate: selectedDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+      lastDate: ActiveStore.of(context).today(),
     );
     if (date != null && context.mounted) {
       context.read<TransactionBloc>().add(LoadTransactions(date));
@@ -105,7 +109,8 @@ class _WebAdminDashboardPageState extends State<WebAdminDashboardPage> {
                                   _pickDate(context, state.selectedDate),
                               icon: const Icon(Icons.calendar_today_outlined),
                               label: Text(
-                                DateFormat('d MMM y').format(state.selectedDate),
+                                DateFormat('d MMM y')
+                                    .format(state.selectedDate),
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
@@ -115,6 +120,27 @@ class _WebAdminDashboardPageState extends State<WebAdminDashboardPage> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 18, vertical: 16),
                               ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => context.push('/pos'),
+                              icon: const Icon(Icons.point_of_sale),
+                              label: const Text('Buka POS'),
+                              style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: ActiveStore.of(context).changeStore,
+                              icon: const Icon(Icons.swap_horiz),
+                              label: const Text('Ganti toko'),
+                              style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => context.push('/team'),
+                              icon: const Icon(Icons.groups_outlined),
+                              label: const Text('Tim Toko'),
+                              style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.white),
                             ),
                             FilledButton.icon(
                               onPressed: () => context
@@ -231,10 +257,9 @@ class _WebAdminDashboardPageState extends State<WebAdminDashboardPage> {
                         child: _RecentTransactionsTable(
                           transactions: state.transactions,
                           loading: state.status == TransactionStatus.loading,
-                          errorMessage:
-                              state.status == TransactionStatus.error
-                                  ? state.message
-                                  : null,
+                          errorMessage: state.status == TransactionStatus.error
+                              ? state.message
+                              : null,
                         ),
                       );
                       final productSection = _SectionCard(
@@ -447,7 +472,8 @@ class _HourlySalesChart extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
-                        value: peakRevenue == 0 ? 0 : entry.revenue / peakRevenue,
+                        value:
+                            peakRevenue == 0 ? 0 : entry.revenue / peakRevenue,
                         minHeight: 14,
                         backgroundColor: const Color(0xFFE5EEF9),
                         valueColor: const AlwaysStoppedAnimation(
@@ -746,7 +772,8 @@ List<_StaffSummary> _buildStaffSummaries(List<SaleTransaction> transactions) {
   return ordered;
 }
 
-List<_ProductSummary> _buildProductSummaries(List<SaleTransaction> transactions) {
+List<_ProductSummary> _buildProductSummaries(
+    List<SaleTransaction> transactions) {
   final summaries = <String, _ProductSummary>{};
   for (final transaction in transactions) {
     for (final item in transaction.items) {
