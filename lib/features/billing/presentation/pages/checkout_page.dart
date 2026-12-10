@@ -1,9 +1,9 @@
-import 'package:kodai/core/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../transactions/domain/entities/sale_transaction.dart';
 import '../bloc/billing_bloc.dart';
@@ -12,7 +12,9 @@ import '../../../shop/presentation/bloc/shop_bloc.dart';
 import '../../../product/presentation/bloc/product_bloc.dart';
 
 class CheckoutPage extends StatefulWidget {
-  const CheckoutPage({super.key});
+  final bool inSheet;
+
+  const CheckoutPage({super.key, this.inSheet = false});
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
@@ -24,241 +26,174 @@ class _CheckoutPageState extends State<CheckoutPage> {
   SaleTransaction? _receiptAwaitingPrint;
   @override
   Widget build(BuildContext context) {
-    const borderColor = Color(0xFFE5E5EA);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pembayaran',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.chevron_left,
-              size: 28, color: Theme.of(context).primaryColor),
-          onPressed: () => context.pop(),
+    final canClose = !_checkoutRequested && _receiptAwaitingPrint == null;
+    return PopScope(
+      canPop: canClose,
+      child: Scaffold(
+        backgroundColor: widget.inSheet ? AppTheme.surfaceColor : null,
+        appBar: AppBar(
+          title: const Text('Checkout Belanja',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          automaticallyImplyLeading: !widget.inSheet,
+          centerTitle: !widget.inSheet,
+          actions: [
+            if (widget.inSheet)
+              IconButton(
+                tooltip: 'Tutup checkout',
+                onPressed: canClose ? () => Navigator.of(context).pop() : null,
+                icon: const Icon(Icons.close_rounded),
+              ),
+          ],
         ),
-      ),
-      body: MultiBlocListener(
-        listeners: [
-          BlocListener<TransactionBloc, TransactionState>(
-            listener: (context, transactionState) {
-              if (!_checkoutRequested) return;
-              if (transactionState.status == TransactionStatus.completed) {
-                setState(() => _checkoutRequested = false);
-                context.read<ProductBloc>().add(LoadProducts());
-                context
-                    .read<TransactionBloc>()
-                    .add(LoadTransactions(DateTime.now()));
+        body: MultiBlocListener(
+          listeners: [
+            BlocListener<TransactionBloc, TransactionState>(
+              listener: (context, transactionState) {
+                if (!_checkoutRequested) return;
+                if (transactionState.status == TransactionStatus.completed) {
+                  setState(() => _checkoutRequested = false);
+                  context.read<ProductBloc>().add(LoadProducts());
+                  context
+                      .read<TransactionBloc>()
+                      .add(LoadTransactions(DateTime.now()));
 
-                final transaction = transactionState.lastCompleted;
-                if (transaction == null) {
-                  _finishCheckout(context, null);
+                  final transaction = transactionState.lastCompleted;
+                  if (transaction == null) {
+                    _finishCheckout(context, null);
+                    return;
+                  }
+
+                  _receiptAwaitingPrint = transaction;
+                  _printCompletedTransaction(context, transaction);
+                } else if (transactionState.status == TransactionStatus.error) {
+                  setState(() => _checkoutRequested = false);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content:
+                          Text(transactionState.message ?? 'Pembayaran gagal'),
+                      backgroundColor: Colors.red));
+                }
+              },
+            ),
+            BlocListener<BillingBloc, BillingState>(
+              listenWhen: (previous, current) =>
+                  previous.printSuccess != current.printSuccess ||
+                  previous.error != current.error,
+              listener: (context, billingState) {
+                final receipt = _receiptAwaitingPrint;
+                if (receipt != null &&
+                    (billingState.printSuccess || billingState.error != null)) {
+                  _receiptAwaitingPrint = null;
+                  _finishCheckout(context, receipt);
                   return;
                 }
 
-                _receiptAwaitingPrint = transaction;
-                _printCompletedTransaction(context, transaction);
-              } else if (transactionState.status == TransactionStatus.error) {
-                setState(() => _checkoutRequested = false);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content:
-                        Text(transactionState.message ?? 'Pembayaran gagal'),
-                    backgroundColor: Colors.red));
-              }
-            },
-          ),
-          BlocListener<BillingBloc, BillingState>(
-            listenWhen: (previous, current) =>
-                previous.printSuccess != current.printSuccess ||
-                previous.error != current.error,
-            listener: (context, billingState) {
-              final receipt = _receiptAwaitingPrint;
-              if (receipt != null &&
-                  (billingState.printSuccess || billingState.error != null)) {
-                _receiptAwaitingPrint = null;
-                _finishCheckout(context, receipt);
-                return;
-              }
-
-              if (billingState.printSuccess) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('Struk berhasil dicetak'),
-                    backgroundColor: Colors.green));
-              } else if (billingState.error != null) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(billingState.error!),
-                    backgroundColor: Colors.red));
-              }
-            },
-          ),
-        ],
-        child: BlocBuilder<BillingBloc, BillingState>(
-          builder: (context, billingState) {
-            return Column(
-              children: [
+                if (billingState.printSuccess) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Struk berhasil dicetak'),
+                      backgroundColor: Colors.green));
+                } else if (billingState.error != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(billingState.error!),
+                      backgroundColor: Colors.red));
+                }
+              },
+            ),
+          ],
+          child: BlocBuilder<BillingBloc, BillingState>(
+            builder: (context, billingState) {
+              return Column(children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
-                    child: Column(
-                      children: [
-                        // Table
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: borderColor),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              )
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Table(
-                              border: const TableBorder(
-                                horizontalInside:
-                                    BorderSide(color: borderColor),
-                                bottom: BorderSide(color: borderColor),
-                              ),
-                              children: [
-                                // Header row
-                                TableRow(
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF8FAFC),
-                                    border: Border(
-                                        bottom: BorderSide(color: borderColor)),
-                                  ),
-                                  children: [
-                                    _buildHeaderCell(
-                                        'Nama Produk', TextAlign.left),
-                                    _buildHeaderCell('Harga', TextAlign.right),
-                                    _buildHeaderCell('Total', TextAlign.right),
-                                  ],
-                                ),
-                                // Items rows
-                                ...billingState.cartItems.map((item) {
-                                  return TableRow(
-                                    children: [
-                                      _buildDataCell(
-                                        '${item.quantity} x ${item.product.name}',
-                                        TextAlign.left,
-                                      ),
-                                      _buildDataCell(
-                                          formatRupiah(item.product.price),
-                                          TextAlign.right,
-                                          isSubtitle: true),
-                                      _buildDataCell(formatRupiah(item.total),
-                                          TextAlign.right,
-                                          isBold: true),
-                                    ],
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    itemCount: billingState.cartItems.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = billingState.cartItems[index];
+                      return Card(
+                        color: AppTheme.backgroundColor,
+                        child: ListTile(
+                          title: Text(item.product.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(
+                              '${item.quantity} × ${formatRupiah(item.product.price)}'),
+                          trailing: Text(formatRupiah(item.total),
+                              style: const TextStyle(
+                                  color: AppTheme.primaryColor,
+                                  fontWeight: FontWeight.w800)),
                         ),
-                        const SizedBox(height: 24),
-
-                        const SizedBox(
-                            height: 120), // padding for bottom fixed bar
+                      );
+                    },
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppTheme.surfaceColor,
+                    border:
+                        Border(top: BorderSide(color: AppTheme.borderColor)),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(children: [
+                          const Expanded(
+                              child: Text('Total Belanja',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.w700))),
+                          Flexible(
+                            child: Text(formatRupiah(billingState.totalAmount),
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.primaryColor)),
+                          ),
+                        ]),
+                        const SizedBox(height: 12),
+                        BlocBuilder<TransactionBloc, TransactionState>(
+                          builder: (context, transactionState) {
+                            final busy = _checkoutRequested ||
+                                _receiptAwaitingPrint != null ||
+                                transactionState.status ==
+                                    TransactionStatus.completing;
+                            return FilledButton.icon(
+                              onPressed: busy || billingState.cartItems.isEmpty
+                                  ? null
+                                  : () => _completeCheckout(billingState),
+                              style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48)),
+                              label:
+                                  Text(busy ? 'Memproses pembayaran' : 'Bayar'),
+                              icon: Icon(busy
+                                  ? Icons.hourglass_top
+                                  : Icons.check_circle_outline),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
                 ),
-
-                // Bottom Bar
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(24), right: Radius.circular(24)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                        ),
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'TOTAL BELANJA',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[400],
-                                    letterSpacing: 1.2,
-                                  ),
-                                ),
-                                Text(
-                                  formatRupiah(billingState.totalAmount),
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: -0.5,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      BlocBuilder<TransactionBloc, TransactionState>(
-                        builder: (context, transactionState) => PrimaryButton(
-                          onPressed: transactionState.status ==
-                                      TransactionStatus.completing ||
-                                  _checkoutRequested
-                              ? null
-                              : () {
-                                  if (_checkoutRequested) return;
-                                  setState(() => _checkoutRequested = true);
-                                  final shopState =
-                                      context.read<ShopBloc>().state;
-                                  context
-                                      .read<TransactionBloc>()
-                                      .add(CompleteCheckout(
-                                        clientTransactionId:
-                                            _clientTransactionId,
-                                        items: billingState.cartItems,
-                                        shopName: shopState is ShopLoaded
-                                            ? shopState.shop.name
-                                            : null,
-                                      ));
-                                },
-                          label: 'Bayar',
-                          icon: transactionState.status ==
-                                  TransactionStatus.completing
-                              ? Icons.hourglass_top
-                              : Icons.check_circle_outline,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+              ]);
+            },
+          ),
         ),
       ),
     );
+  }
+
+  void _completeCheckout(BillingState billingState) {
+    if (_checkoutRequested || _receiptAwaitingPrint != null) return;
+    setState(() => _checkoutRequested = true);
+    final shopState = context.read<ShopBloc>().state;
+    context.read<TransactionBloc>().add(CompleteCheckout(
+          clientTransactionId: _clientTransactionId,
+          items: billingState.cartItems,
+          shopName: shopState is ShopLoaded ? shopState.shop.name : null,
+        ));
   }
 
   void _printCompletedTransaction(
@@ -291,37 +226,5 @@ class _CheckoutPageState extends State<CheckoutPage> {
     } else {
       context.go('/');
     }
-  }
-
-  Widget _buildHeaderCell(String text, TextAlign align) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Text(
-        text.toUpperCase(),
-        textAlign: align,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1,
-          color: Colors.grey,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDataCell(String text, TextAlign align,
-      {bool isBold = false, bool isSubtitle = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      child: Text(
-        text,
-        textAlign: align,
-        style: TextStyle(
-          fontSize: isSubtitle ? 12 : 14,
-          fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-          color: isSubtitle ? Colors.grey[500] : Colors.black87,
-        ),
-      ),
-    );
   }
 }

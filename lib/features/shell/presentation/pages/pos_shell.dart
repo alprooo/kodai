@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../billing/presentation/pages/home_page.dart';
 import '../../../product/presentation/bloc/product_bloc.dart';
@@ -29,8 +30,11 @@ class _PosShellState extends State<PosShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(isActive: _selectedIndex == 0),
-      const ProductListPage(embedded: true),
+      TickerMode(
+        enabled: _selectedIndex == 0,
+        child: HomePage(isActive: _selectedIndex == 0),
+      ),
+      ProductListPage(embedded: true, isActive: _selectedIndex == 1),
       const TransactionsPage(),
     ];
     return Scaffold(
@@ -39,18 +43,35 @@ class _PosShellState extends State<PosShell> {
       // page into an overflow while editing a cart quantity.
       resizeToAvoidBottomInset: false,
       body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.qr_code_scanner), label: 'Pindai'),
-          NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined), label: 'Stok'),
-          NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined), label: 'Transaksi'),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppTheme.borderColor)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) {
+            if (index == _selectedIndex) return;
+            ScaffoldMessenger.of(context).removeCurrentSnackBar();
+            setState(() => _selectedIndex = index);
+          },
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.qr_code_scanner),
+                selectedIcon:
+                    Icon(Icons.qr_code_scanner, color: AppTheme.primaryColor),
+                label: 'Pindai'),
+            NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon:
+                    Icon(Icons.inventory_2, color: AppTheme.primaryColor),
+                label: 'Stok'),
+            NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon:
+                    Icon(Icons.receipt_long, color: AppTheme.primaryColor),
+                label: 'Transaksi'),
+          ],
+        ),
       ),
     );
   }

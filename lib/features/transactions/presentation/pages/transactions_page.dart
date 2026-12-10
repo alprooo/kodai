@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/sale_transaction.dart';
 import '../bloc/transaction_bloc.dart';
@@ -41,19 +42,24 @@ class TransactionsPage extends StatelessWidget {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Row(
                   children: [
                     const Expanded(
                       child: Text('Transaksi',
                           style: TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.bold)),
+                              fontSize: 23, fontWeight: FontWeight.w800)),
                     ),
-                    TextButton.icon(
+                    FilledButton.tonalIcon(
                       onPressed: () => _pickDate(context, state.selectedDate),
                       icon: const Icon(Icons.calendar_today_outlined, size: 18),
                       label: Text(
                           DateFormat('d MMM y').format(state.selectedDate)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.mintColor,
+                        foregroundColor: AppTheme.primaryColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
                     ),
                   ],
                 ),
@@ -73,9 +79,7 @@ class TransactionsPage extends StatelessWidget {
                             child: Text(state.message ??
                                 'Tidak dapat memuat transaksi.'))
                         : state.transactions.isEmpty
-                            ? const Center(
-                                child:
-                                    Text('Tidak ada transaksi pada hari ini.'))
+                            ? const _EmptyTransactions()
                             : RefreshIndicator(
                                 onRefresh: () async => context
                                     .read<TransactionBloc>()
@@ -92,7 +96,12 @@ class TransactionsPage extends StatelessWidget {
                                     return Card(
                                       child: ListTile(
                                         leading: const CircleAvatar(
-                                            child: Icon(Icons.receipt_long)),
+                                          backgroundColor: AppTheme.mintColor,
+                                          foregroundColor:
+                                              AppTheme.primaryColor,
+                                          child:
+                                              Icon(Icons.receipt_long_outlined),
+                                        ),
                                         title: Text(
                                             formatRupiah(transaction.total),
                                             style: const TextStyle(
@@ -137,41 +146,78 @@ class _KpiRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            _card('Penjualan', '$count', onTap: onSalesTap),
+            _card(Icons.shopping_cart_outlined, 'Penjualan', '$count',
+                onTap: onSalesTap),
             const SizedBox(width: 8),
-            _card('Barang', '$units'),
+            _card(Icons.inventory_2_outlined, 'Barang', '$units'),
             const SizedBox(width: 8),
-            _card('Total', formatRupiah(gross)),
+            _card(Icons.receipt_long_outlined, 'Total', formatRupiah(gross)),
           ],
         ),
       );
 
-  Widget _card(String label, String value, {VoidCallback? onTap}) => Expanded(
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+  Widget _card(IconData icon, String label, String value,
+          {VoidCallback? onTap}) =>
+      Expanded(
+        child: Card(
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10)),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
               child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label,
-                        style:
-                            const TextStyle(fontSize: 11, color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    Text(value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ]),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: AppTheme.mintColor,
+                    foregroundColor: AppTheme.primaryColor,
+                    child: Icon(icon, size: 16),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(label,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppTheme.mutedColor)),
+                  const SizedBox(height: 4),
+                  Tooltip(
+                    message: value,
+                    excludeFromSemantics: true,
+                    child: Text(value,
+                        maxLines: 2,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
             ),
           ),
+        ),
+      );
+}
+
+class _EmptyTransactions extends StatelessWidget {
+  const _EmptyTransactions();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(
+              radius: 42,
+              backgroundColor: AppTheme.mintColor,
+              foregroundColor: AppTheme.primaryColor,
+              child: Icon(Icons.receipt_long_outlined, size: 43),
+            ),
+            SizedBox(height: 16),
+            Text('Belum ada transaksi',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            SizedBox(height: 5),
+            Text('Tidak ada penjualan pada tanggal yang dipilih.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.mutedColor)),
+          ]),
         ),
       );
 }
@@ -202,7 +248,7 @@ class _SalesByUserSheet extends StatelessWidget {
             BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .65),
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
         decoration: const BoxDecoration(
-          color: Color(0xFFF8FAFC),
+          color: AppTheme.backgroundColor,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -11,12 +11,19 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/thousands_separator_input_formatter.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../billing/presentation/bloc/billing_bloc.dart';
 import '../../domain/entities/product.dart';
 import '../bloc/product_bloc.dart';
 
 class ProductListPage extends StatefulWidget {
   final bool embedded;
-  const ProductListPage({super.key, this.embedded = false});
+  final bool isActive;
+
+  const ProductListPage({
+    super.key,
+    this.embedded = false,
+    this.isActive = true,
+  });
 
   @override
   State<ProductListPage> createState() => _ProductListPageState();
@@ -173,7 +180,9 @@ class _ProductListPageState extends State<ProductListPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        title: const Text('Stok'),
+        centerTitle: !widget.embedded,
+        title: const Text('Stok',
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
         actions: [
           if (canImportProducts)
             IconButton(
@@ -183,141 +192,198 @@ class _ProductListPageState extends State<ProductListPage> {
                 tooltip: 'Impor CSV')
         ],
       ),
-      body: BlocConsumer<ProductBloc, ProductState>(
+      body: BlocListener<BillingBloc, BillingState>(
+        listenWhen: (previous, current) =>
+            widget.embedded &&
+            widget.isActive &&
+            (previous.cartItems != current.cartItems ||
+                previous.error != current.error && current.error != null),
         listener: (context, state) {
-          if (state.status == ProductStatus.success ||
-              state.status == ProductStatus.error) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(state.message ?? ''),
-                backgroundColor: state.status == ProductStatus.success
-                    ? Colors.green
-                    : Colors.red));
-          }
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(state.error ?? 'Barang ditambahkan ke keranjang.'),
+              backgroundColor: state.error == null
+                  ? AppTheme.primaryColor
+                  : AppTheme.errorColor,
+            ));
         },
-        builder: (context, state) {
-          final totalProducts = state.products.length;
-          final products = state.products
-              .where((product) =>
-                  product.name.toLowerCase().contains(_query) ||
-                  product.barcode.toLowerCase().contains(_query))
-              .toList();
-          return Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Expanded(
-                    child: TextField(
-                        controller: _searchController,
-                        decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.search),
-                            hintText: 'Cari atau masukkan barcode'))),
-                const SizedBox(width: 8),
-                IconButton(
-                    onPressed: _scan,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    color: AppTheme.primaryColor),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _query.isEmpty
-                          ? '$totalProducts produk'
-                          : '${products.length} dari $totalProducts produk',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey.shade700,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ),
-                  if (canAddProducts)
-                    FilledButton.icon(
-                      onPressed: () => context.push('/products/add'),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Tambah / Restok'),
-                    ),
-                ],
-              ),
-            ),
-            if (canAddProducts || canRestockProducts)
+        child: BlocConsumer<ProductBloc, ProductState>(
+          listener: (context, state) {
+            if (state.status == ProductStatus.success ||
+                state.status == ProductStatus.error) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(state.message ?? ''),
+                  backgroundColor: state.status == ProductStatus.success
+                      ? Colors.green
+                      : Colors.red));
+            }
+          },
+          builder: (context, state) {
+            final totalProducts = state.products.length;
+            final products = state.products
+                .where((product) =>
+                    product.name.toLowerCase().contains(_query) ||
+                    product.barcode.toLowerCase().contains(_query))
+                .toList();
+            return Column(children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    canEditProducts
-                        ? 'Gunakan tombol pada setiap produk untuk restok, edit, atau hapus.'
-                        : 'Akun staff bisa tambah produk baru dan restok stok dari halaman ini.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
-                        ),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'Cari atau masukkan barcode',
+                    suffixIcon: IconButton(
+                      tooltip: 'Pindai barcode',
+                      onPressed: _scan,
+                      icon: const Icon(Icons.qr_code_scanner),
+                      color: AppTheme.primaryColor,
+                    ),
                   ),
                 ),
               ),
-            Expanded(
-              child: state.status == ProductStatus.loading &&
-                      state.products.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : products.isEmpty
-                      ? const Center(child: Text('Produk tidak ditemukan.'))
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                          itemCount: products.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final product = products[index];
-                            final actions = <Widget>[
-                              if (canRestockProducts)
-                                IconButton(
-                                  onPressed: () => _restock(product),
-                                  icon: const Icon(Icons.add_box_outlined),
-                                  tooltip: 'Restok',
-                                ),
-                              if (canEditProducts)
-                                IconButton(
-                                  onPressed: () => context.push(
-                                    '/products/edit/${product.id}',
-                                    extra: product,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _query.isEmpty
+                            ? '$totalProducts produk'
+                            : '${products.length} dari $totalProducts produk',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.grey.shade700,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                    if (canAddProducts)
+                      FilledButton.icon(
+                        onPressed: () => context.push('/products/add'),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Tambah / Restok'),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: state.status == ProductStatus.loading &&
+                        state.products.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : products.isEmpty
+                        ? const Center(child: Text('Produk tidak ditemukan.'))
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            itemCount: products.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final product = products[index];
+                              final actions = <PopupMenuEntry<VoidCallback>>[
+                                if (canRestockProducts)
+                                  PopupMenuItem(
+                                    value: () => _restock(product),
+                                    child: const Text('Restok'),
                                   ),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                              if (canDeleteProducts)
-                                IconButton(
-                                  onPressed: () => _confirmDelete(product),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red,
+                                if (canEditProducts)
+                                  PopupMenuItem(
+                                    value: () => context.push(
+                                      '/products/edit/${product.id}',
+                                      extra: product,
+                                    ),
+                                    child: const Text('Edit'),
                                   ),
+                                if (canDeleteProducts)
+                                  PopupMenuItem(
+                                    value: () => _confirmDelete(product),
+                                    child: const Text('Hapus',
+                                        style: TextStyle(
+                                            color: AppTheme.errorColor)),
+                                  ),
+                              ];
+                              return Card(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(product.name,
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w800)),
+                                          Text(product.barcode,
+                                              style: const TextStyle(
+                                                  color: AppTheme.mutedColor,
+                                                  fontSize: 11)),
+                                          const SizedBox(height: 7),
+                                          Wrap(
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            spacing: 8,
+                                            runSpacing: 4,
+                                            children: [
+                                              DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      AppTheme.backgroundColor,
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 3),
+                                                  child: Text(
+                                                      'Stok: ${product.stock}',
+                                                      style: const TextStyle(
+                                                          fontSize: 11)),
+                                                ),
+                                              ),
+                                              Text(formatRupiah(product.price),
+                                                  style: const TextStyle(
+                                                      color:
+                                                          AppTheme.primaryColor,
+                                                      fontWeight:
+                                                          FontWeight.w800)),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (widget.embedded)
+                                      IconButton.filledTonal(
+                                        tooltip:
+                                            'Tambah ${product.name} ke keranjang',
+                                        onPressed: product.stock <= 0
+                                            ? null
+                                            : () => context
+                                                .read<BillingBloc>()
+                                                .add(AddProductToCartEvent(
+                                                    product)),
+                                        icon: const Icon(Icons.add_rounded),
+                                      ),
+                                    if (actions.isNotEmpty)
+                                      PopupMenuButton<VoidCallback>(
+                                        tooltip: 'Kelola ${product.name}',
+                                        itemBuilder: (_) => actions,
+                                        onSelected: (action) => action(),
+                                        icon: const Icon(Icons.more_vert),
+                                      ),
+                                  ]),
                                 ),
-                            ];
-                            return Card(
-                              child: ListTile(
-                                title: Text(product.name),
-                                subtitle: Text(
-                                  '${product.barcode}\nStok: ${product.stock} • ${formatRupiah(product.price)}',
-                                ),
-                                isThreeLine: true,
-                                trailing: actions.isEmpty
-                                    ? null
-                                    : Wrap(spacing: 0, children: actions),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ]);
-        },
+                              );
+                            },
+                          ),
+              ),
+            ]);
+          },
+        ),
       ),
-      floatingActionButton: canAddProducts
-          ? FloatingActionButton.extended(
-              onPressed: () => context.push('/products/add'),
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah / Restok'))
-          : null,
     );
   }
 
