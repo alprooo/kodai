@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Anugrah Ukui (local Supabase)",
+      "name": "Kodai (local Supabase)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",

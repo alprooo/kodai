@@ -1,4 +1,4 @@
-import 'package:billing_app/core/utils/currency_formatter.dart';
+import 'package:kodai/core/utils/currency_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

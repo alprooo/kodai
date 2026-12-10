@@ -1,6 +1,6 @@
 @alproo here
 
-# 🛒 Mobile POS & Billing App 
+# Kodai
 
 A feature-rich, high-performance offline-first billing and Point of Sale (POS) application built with Flutter. Designed for seamless retail checkout operations featuring barcode scanning, thermal Bluetooth printing, and robust local data persistence.
 
@@ -77,8 +77,8 @@ lib/
 
 1. Clone the repository and navigate to the project directory:
    ```bash
-   git clone <repository_url>
-   cd billing_app
+   git clone <repository_url> kodai
+   cd kodai
    ```
 
 2. Fetch dependencies:
@@ -91,9 +91,16 @@ lib/
    dart run build_runner build --delete-conflicting-outputs
    ```
 
-4. Run the project:
+4. If `config/supabase.local.json` does not exist, copy the example and fill in
+   `SUPABASE_URL` and `SUPABASE_ANON_KEY` with your Supabase project URL and
+   publishable key (or legacy `anon` key).
    ```bash
-   flutter run
+   cp config/supabase.local.json.example config/supabase.local.json
+   ```
+
+5. Run the project with the Supabase configuration:
+   ```bash
+   flutter run --dart-define-from-file=config/supabase.local.json
    ```
 
 ## 🤝 Contributing Guidelines

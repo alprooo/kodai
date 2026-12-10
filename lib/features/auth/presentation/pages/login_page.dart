@@ -56,7 +56,7 @@ class _LoginPageState extends State<LoginPage> {
                       height: 88,
                     ),
                     const SizedBox(height: 20),
-                    const Text('ANUGRAH FOTO',
+                    const Text('Kodai',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 28, fontWeight: FontWeight.bold)),

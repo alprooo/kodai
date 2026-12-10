@@ -57,7 +57,7 @@ class MyApp extends StatelessWidget {
             create: (context) => di.sl<PrinterBloc>()..add(InitPrinterEvent())),
       ],
       child: MaterialApp.router(
-        title: 'ANUGRAH FOTO',
+        title: 'Kodai',
         theme: AppTheme.lightTheme,
         locale: const Locale('id', 'ID'),
         supportedLocales: const [Locale('id', 'ID')],
