@@ -34,7 +34,7 @@ class _ScannerPageState extends State<ScannerPage> {
     for (final barcode in barcodes) {
       if (barcode.rawValue?.trim().isNotEmpty == true) {
         _isScanned = true;
-        unawaited(BarcodeFeedback.play());
+        unawaited(BarcodeFeedback.instance.play());
         // Vibrate
         final hasVibrator = await Vibration.hasVibrator();
         if (hasVibrator == true) {

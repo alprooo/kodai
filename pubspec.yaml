@@ -63,4 +63,4 @@ flutter:
   uses-material-design: true
   assets:
     - logo-new.png
-    - assets/audio/barcode-beep.wav
+    - assets/audio/beep-sound.wav

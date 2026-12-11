@@ -126,7 +126,7 @@ class _HomePageState extends State<HomePage> {
           listener: (context, state) {
             final error = state.error;
             if (error == null) {
-              unawaited(BarcodeFeedback.play());
+              unawaited(BarcodeFeedback.instance.play());
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(error), backgroundColor: Colors.red),

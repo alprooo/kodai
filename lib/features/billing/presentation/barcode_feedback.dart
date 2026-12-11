@@ -1,19 +1,35 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 
 class BarcodeFeedback {
-  static Future<AudioPool>? _pool;
+  BarcodeFeedback(this._player);
 
-  static Future<void> play() async {
+  static final instance = BarcodeFeedback(AudioPlayer());
+
+  final AudioPlayer _player;
+  Future<void> _pending = Future<void>.value();
+
+  Future<void> play() => _pending = _pending.then((_) => _playOne());
+
+  Future<void> _playOne() async {
+    final completion = StreamIterator(_player.onPlayerComplete);
     try {
-      final pool = await (_pool ??= AudioPool.create(
-        source: AssetSource('audio/barcode-beep.wav'),
-        audioContext: AudioContextConfig(respectSilence: true).build(),
-        maxPlayers: 2,
-      ));
-      await pool.start();
+      await Future.wait<void>([
+        completion.moveNext().then<void>((_) {}),
+        _player.play(
+          AssetSource('audio/beep-sound.wav'),
+          ctx: AudioContextConfig(respectSilence: true).build(),
+        ),
+      ], eagerError: true)
+          .timeout(const Duration(seconds: 5));
     } catch (_) {
-      // Sound may be unavailable or blocked by browser autoplay rules.
-      // The scan has already succeeded and needs no retry.
+      // Audio failures must not hold up future scans.
+      try {
+        await _player.stop().timeout(const Duration(seconds: 1));
+      } catch (_) {}
+    } finally {
+      await completion.cancel();
     }
   }
 }
