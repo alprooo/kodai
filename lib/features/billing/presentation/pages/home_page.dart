@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:vibration/vibration.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -30,6 +29,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _scannerController = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
+    detectionTimeoutMs: 120,
     returnImage: false,
   );
   final Map<String, DateTime> _lastScanTimes = {};
@@ -51,15 +51,18 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _submitBarcode(String barcode) async {
+  void _submitBarcode(String barcode) {
+    if (!mounted || !widget.isActive) return;
     final value = barcode.trim();
     if (value.isEmpty) return;
+    final now = DateTime.now();
     final last = _lastScanTimes[value];
-    if (last != null && DateTime.now().difference(last).inSeconds < 2) return;
-    _lastScanTimes[value] = DateTime.now();
-    final hasVibrator = await Vibration.hasVibrator();
-    if (hasVibrator == true) Vibration.vibrate();
-    if (mounted) context.read<BillingBloc>().add(ScanBarcodeEvent(value));
+    if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastScanTimes[value] = now;
+    context.read<BillingBloc>().add(ScanBarcodeEvent(value));
+    unawaited(BarcodeFeedback.vibrate());
   }
 
   Future<void> _showManualProductSearch() async {

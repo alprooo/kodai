@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:go_router/go_router.dart';
-import 'package:vibration/vibration.dart';
 
 import '../barcode_feedback.dart';
 
@@ -27,25 +26,16 @@ class _ScannerPageState extends State<ScannerPage> {
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) async {
-    if (_isScanned) return;
-    final List<Barcode> barcodes = capture.barcodes;
-
-    for (final barcode in barcodes) {
-      if (barcode.rawValue?.trim().isNotEmpty == true) {
-        _isScanned = true;
-        unawaited(BarcodeFeedback.instance.play());
-        // Vibrate
-        final hasVibrator = await Vibration.hasVibrator();
-        if (hasVibrator == true) {
-          Vibration.vibrate();
-        }
-
-        if (mounted) {
-          context.pop(barcode.rawValue);
-        }
-        break; // Only take first one
-      }
+  void _onDetect(BarcodeCapture capture) {
+    if (!mounted || _isScanned) return;
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue;
+      if (value == null || value.trim().isEmpty) continue;
+      _isScanned = true;
+      unawaited(BarcodeFeedback.instance.play());
+      unawaited(BarcodeFeedback.vibrate());
+      context.pop(value);
+      return;
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:vibration/vibration.dart';
 
 class BarcodeFeedback {
   BarcodeFeedback(this._player);
@@ -9,6 +10,16 @@ class BarcodeFeedback {
 
   final AudioPlayer _player;
   Future<void> _pending = Future<void>.value();
+
+  static Future<void> vibrate() async {
+    try {
+      if (await Vibration.hasVibrator()) {
+        await Vibration.vibrate();
+      }
+    } catch (_) {
+      // Haptics are optional on some devices and browsers.
+    }
+  }
 
   Future<void> play() => _pending = _pending.then((_) => _playOne());
 
