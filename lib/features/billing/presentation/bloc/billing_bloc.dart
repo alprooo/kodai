@@ -30,39 +30,41 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
     result.fold(
       (failure) => emit(
           state.copyWith(error: 'Produk tidak ditemukan: ${event.barcode}')),
-      (product) {
-        add(AddProductToCartEvent(product));
-      },
+      (product) => _addProductToCart(product, emit, scanned: true),
     );
   }
 
   void _onAddProductToCart(
       AddProductToCartEvent event, Emitter<BillingState> emit) {
-    final cleanState = state.copyWith(clearError: true);
+    _addProductToCart(event.product, emit);
+  }
 
-    final existingIndex = cleanState.cartItems
-        .indexWhere((item) => item.product.id == event.product.id);
-    if (existingIndex >= 0) {
-      final existingItem = cleanState.cartItems[existingIndex];
-      if (existingItem.quantity >= event.product.stock) {
-        emit(cleanState.copyWith(
-            error:
-                'Stok ${event.product.name} hanya tersisa ${event.product.stock}.'));
-        return;
-      }
-      final backendItems = List<CartItem>.from(cleanState.cartItems);
-      backendItems[existingIndex] =
-          existingItem.copyWith(quantity: existingItem.quantity + 1);
-      emit(cleanState.copyWith(cartItems: backendItems, error: null));
-    } else {
-      if (event.product.stock <= 0) {
-        emit(cleanState.copyWith(error: '${event.product.name} sedang habis.'));
-        return;
-      }
-      final newItem = CartItem(product: event.product);
-      emit(cleanState.copyWith(
-          cartItems: [...cleanState.cartItems, newItem], error: null));
+  void _addProductToCart(Product product, Emitter<BillingState> emit,
+      {bool scanned = false}) {
+    final items = [...state.cartItems];
+    final index = items.indexWhere((item) => item.product.id == product.id);
+    final existing = index == -1 ? null : items[index];
+    final quantity = (existing?.quantity ?? 0) + 1;
+
+    if (quantity > product.stock) {
+      emit(state.copyWith(
+        error: existing == null
+            ? '${product.name} sedang habis.'
+            : 'Stok ${product.name} hanya tersisa ${product.stock}.',
+      ));
+      return;
     }
+
+    if (existing == null) {
+      items.add(CartItem(product: product));
+    } else {
+      items[index] = existing.copyWith(quantity: quantity);
+    }
+    emit(state.copyWith(
+      cartItems: items,
+      successfulScans: state.successfulScans + (scanned ? 1 : 0),
+      clearError: true,
+    ));
   }
 
   void _onRemoveProductFromCart(

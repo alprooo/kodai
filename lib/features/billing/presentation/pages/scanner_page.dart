@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:go_router/go_router.dart';
 import 'package:vibration/vibration.dart';
+
+import '../barcode_feedback.dart';
 
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key});
@@ -28,8 +32,9 @@ class _ScannerPageState extends State<ScannerPage> {
     final List<Barcode> barcodes = capture.barcodes;
 
     for (final barcode in barcodes) {
-      if (barcode.rawValue != null) {
+      if (barcode.rawValue?.trim().isNotEmpty == true) {
         _isScanned = true;
+        unawaited(BarcodeFeedback.play());
         // Vibrate
         final hasVibrator = await Vibration.hasVibrator();
         if (hasVibrator == true) {

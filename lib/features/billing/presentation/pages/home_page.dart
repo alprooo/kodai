@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../../shop/presentation/bloc/shop_bloc.dart';
 import '../../../product/domain/entities/product.dart';
 import '../../../product/presentation/bloc/product_bloc.dart';
 import '../../domain/entities/cart_item.dart';
+import '../barcode_feedback.dart';
 import '../bloc/billing_bloc.dart';
 import 'checkout_page.dart';
 
@@ -119,12 +121,18 @@ class _HomePageState extends State<HomePage> {
         body: BlocListener<BillingBloc, BillingState>(
           listenWhen: (previous, current) =>
               widget.isActive &&
-              previous.error != current.error &&
-              current.error != null,
-          listener: (context, state) =>
+              (current.successfulScans > previous.successfulScans ||
+                  previous.error != current.error && current.error != null),
+          listener: (context, state) {
+            final error = state.error;
+            if (error == null) {
+              unawaited(BarcodeFeedback.play());
+            } else {
               ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(state.error!), backgroundColor: Colors.red),
-          ),
+                SnackBar(content: Text(error), backgroundColor: Colors.red),
+              );
+            }
+          },
           child: SafeArea(
             bottom: false,
             child: Column(children: [
@@ -223,30 +231,22 @@ class _HomePageState extends State<HomePage> {
         final name = state is ShopLoaded && state.shop.name.trim().isNotEmpty
             ? state.shop.name.trim()
             : ActiveStore.of(context).membership.name;
-        final initial = name.characters.first.toUpperCase();
         return Row(children: [
-          CircleAvatar(
-              radius: 19,
-              backgroundColor: AppTheme.primaryColor,
-              foregroundColor: Colors.white,
-              child: Text(initial)),
-          const SizedBox(width: 12),
+          IconButton(
+            tooltip: 'Profil dan pengaturan',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.account_circle_outlined,
+                color: Colors.white, size: 30),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(name,
-                textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17,
                     fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(width: 12),
-          IconButton(
-            tooltip: 'Profil dan pengaturan',
-            onPressed: _openSettings,
-            icon: const Icon(Icons.account_circle_outlined,
-                color: Colors.white, size: 30),
           ),
         ]);
       });

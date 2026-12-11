@@ -3,12 +3,14 @@ part of 'billing_bloc.dart';
 class BillingState extends Equatable {
   final List<CartItem> cartItems;
   final String? error;
+  final int successfulScans;
   final bool isPrinting;
   final bool printSuccess;
 
   const BillingState({
     this.cartItems = const [],
     this.error,
+    this.successfulScans = 0,
     this.isPrinting = false,
     this.printSuccess = false,
   });
@@ -18,12 +20,14 @@ class BillingState extends Equatable {
   BillingState copyWith({
     List<CartItem>? cartItems,
     String? error,
+    int? successfulScans,
     bool clearError = false,
     bool? isPrinting,
     bool? printSuccess,
   }) {
     return BillingState(
       cartItems: cartItems ?? this.cartItems,
+      successfulScans: successfulScans ?? this.successfulScans,
       error: clearError ? null : (error ?? this.error),
       isPrinting: isPrinting ?? this.isPrinting,
       printSuccess: printSuccess ?? this.printSuccess,
@@ -31,5 +35,6 @@ class BillingState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [cartItems, error, isPrinting, printSuccess];
+  List<Object?> get props =>
+      [cartItems, error, successfulScans, isPrinting, printSuccess];
 }
